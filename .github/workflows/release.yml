@@ -68,6 +68,10 @@ jobs:
               # Zipped where it was built (macOS: ditto keeps the .app's
               # symlinks and permissions, which this runner would lose).
               cp "$dir/${name}.zip" "assets/${name}-${TAG}.zip"
+            elif compgen -G "$dir/*.deb" > /dev/null; then
+              # A Debian package is installed as it is, and its name -
+              # hamdash_X.Y.Z_amd64.deb - is the one apt expects.
+              cp "$dir"/*.deb assets/
             elif [ "$name" = "macos-shots" ]; then
               continue
             else

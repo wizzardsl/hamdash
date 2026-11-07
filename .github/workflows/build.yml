@@ -74,6 +74,61 @@ jobs:
         if: runner.os == 'Linux'
         run: xvfb-run -a python tools/smoke_frozen.py --window
 
+      # The .deb, from the build above: what an Ubuntu, Debian or Mint user
+      # installs. tools/make_deb.py says what goes where and why.
+      - name: Package (Linux)
+        if: runner.os == 'Linux'
+        run: python tools/make_deb.py
+
+      # What an operator does, done with apt: install an older version,
+      # upgrade to this one, run it - from the menu's own command too -
+      # and remove it. An upgrade must drop files the new version no longer
+      # has and leave the settings alone; removing must leave them too.
+      - name: Test the package (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          set -e
+          sudo apt-get install -y desktop-file-utils
+          v=$(python -c "import hamdash; print(hamdash.__version__)")
+          cp -a dist/hamdash "$RUNNER_TEMP/old"
+          echo old > "$RUNNER_TEMP/old/_internal/only-in-the-old-version.txt"
+          python tools/make_deb.py --dist "$RUNNER_TEMP/old" --out "$RUNNER_TEMP/olddeb" --version 0.0.1
+          sudo apt-get install -y "$RUNNER_TEMP/olddeb/hamdash_0.0.1_amd64.deb"
+          test -f /opt/hamdash/_internal/only-in-the-old-version.txt
+          mkdir -p ~/.config/hamdash
+          echo kept > ~/.config/hamdash/keep-me.txt
+
+          sudo apt-get install -y "./dist/hamdash_${v}_amd64.deb"
+          dpkg -s hamdash | grep -qx "Version: $v"
+          if [ -e /opt/hamdash/_internal/only-in-the-old-version.txt ]; then
+            echo "the upgrade left an old file behind"; exit 1
+          fi
+          test -f ~/.config/hamdash/keep-me.txt
+          desktop-file-validate /usr/share/applications/hamdash.desktop
+          test -f /usr/share/icons/hicolor/256x256/apps/hamdash.png
+          test "$(command -v hamdash)" = /usr/bin/hamdash
+
+          HAMDASH_DIST=/opt/hamdash python tools/smoke_frozen.py
+          HAMDASH_DIST=/opt/hamdash xvfb-run -a python tools/smoke_frozen.py --window
+
+          # The menu runs "hamdash", which is /usr/bin's launcher.
+          hamdash --browser --port 8799 --home "$RUNNER_TEMP/launcher" &
+          up=""
+          for i in $(seq 60); do
+            if curl -fs http://127.0.0.1:8799/api/ping; then up=1; break; fi
+            sleep 1
+          done
+          hamdash --stop --home "$RUNNER_TEMP/launcher" || true
+          wait || true
+          test -n "$up" || { echo "the hamdash command did not start it"; exit 1; }
+
+          sudo apt-get remove -y hamdash
+          if [ -e /opt/hamdash ] || [ -e /usr/bin/hamdash ]; then
+            echo "removing left the app"; exit 1
+          fi
+          test -f ~/.config/hamdash/keep-me.txt
+          echo "installed, upgraded, run and removed; settings kept throughout"
+
       # macOS ships hamdash.app, not the bare folder: check it is one - the
       # version and icon inside, a signature that verifies (PyInstaller signs
       # ad hoc; an Apple Silicon Mac runs nothing unsigned) - then run the
@@ -177,6 +232,14 @@ jobs:
         with:
           name: hamdash-windows-x64-setup
           path: dist/hamdash-setup.exe
+          if-no-files-found: error
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'Linux'
+        with:
+          name: hamdash-linux-x64-deb
+          path: dist/hamdash_*.deb
           if-no-files-found: error
           retention-days: 14
 

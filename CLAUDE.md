@@ -351,8 +351,8 @@ Tagging is the trigger; the tree is the source of truth.
 2. Move the `## [Unreleased]` entries in `CHANGELOG.md` under `## [X.Y.Z]`.
 3. Commit, then `git tag vX.Y.Z && git push origin vX.Y.Z`.
 
-The release carries a zip per platform and `hamdash-setup-vX.Y.Z.exe`
-for Windows; the app's update check reads the release's own page, so
+The release carries a zip per platform, `hamdash-setup-vX.Y.Z.exe` for
+Windows and `hamdash_X.Y.Z_amd64.deb` for Ubuntu/Debian/Mint; the app's update check reads the release's own page, so
 nothing else needs bumping.
 
 `release.yml` runs the full CI matrix, then publishes a GitHub Release whose
@@ -3149,6 +3149,38 @@ tested and the page says so.
   it does not download or install anything, and should not: an unsigned
   binary replacing itself is the thing SmartScreen exists to stop.
 
+- **Linux is a `.deb` and a zip, both from one build.** The build job uses
+  the **system** Python (`ubuntu-24.04`, no setup-python), because
+  `python3-gi` is built for it, in a venv made `--system-site-packages`;
+  the bundle then carries GTK (295 MB) and opens its own window.
+  `smoke_frozen.py --window` under `xvfb-run` is the check that matters: a
+  build with no toolkit passes the plain smoke test, since the app falls
+  back to the browser. **A window that cannot open used to end the
+  process** - pywebview raises in `webview.start()` with the board already
+  serving; it falls back to the browser now, and `/api/shell` says so
+  (invariant 2, `tests/test_no_window.py`). **upload-artifact drops file
+  permissions**, so `release.yml` puts `+x` back before zipping - the
+  macOS binary up to 1.3.1 shipped `-rw-r--r--`.
+  **The `.deb`** (`tools/make_deb.py`) is SDRoxide's shape, which is what
+  the operator installs radio software as: the build in `/opt/hamdash`, a
+  launcher *script* in `/usr/bin` (not a symlink: cards re-run
+  `sys.executable`, invariant 6), a menu entry, hicolor icons from
+  `make_icon.py`, no maintainer scripts - dpkg's triggers refresh the menu
+  and icons, and an upgrade drops files the new version lacks, which the
+  Windows installer needed `[InstallDelete]` for. It depends on the
+  system's WebKitGTK and PortAudio even though GTK is bundled, because
+  WebKit runs helper programs from their system path. libc 2.39 because
+  CI builds on 24.04. **`StartupWMClass` is `Hamdash`, measured**: the
+  packaged window reads WM_CLASS `"hamdash", "Hamdash"` (xprop on Xvfb),
+  GTK capitalising the class from the program name since pywebview names
+  nothing; `hamdash` there was the first guess. CI installs it with apt
+  over a 0.0.1 build holding one extra file, smoke-tests `/opt/hamdash`
+  window included, starts it once by its command, and removes it, the
+  settings surviving throughout (`tests/test_deb.py` guards those steps).
+  **Not checked by an install on the station** - that needs root; the
+  package was built from a station build, unpacked and run there, both
+  smoke tests passing.
+
 ## The icon
 
 `tools/make_icon.py` draws it and writes `hamdash/static/icon/` (the `.ico`
@@ -3442,27 +3474,6 @@ radios nobody here owns can send what is needed to fix them.
   checked before the mutating routes, carried by the board itself, is
   the small version; it should not grow accounts.
 - Multiple boards (tabs) — `layout.json` becomes a list of boards.
-- **Linux builds are in `build.yml` now, and the first CI run is the
-  proof still owed** - everything below was measured on the station, not
-  on a runner. The spec builds unchanged (93 MB), `smoke_frozen.py` passes
-  and every python card runs frozen (FT8 through numpy, the waterfall,
-  mock audio). The job uses the **system** Python (`ubuntu-24.04`, no
-  setup-python), because `python3-gi` is built for it, in a venv made
-  `--system-site-packages`; the bundle then carries GTK (295 MB) and opens
-  its own window. `smoke_frozen.py --window` under `xvfb-run` is the check
-  that matters there: a build with no toolkit passes the plain smoke test,
-  since the app falls back to the browser, and was verified failing
-  against exactly that build. If the first run fails in the window step,
-  suspect WebKitGTK's process sandbox on the runner before the spec.
-  **A window that cannot open used to end the process** - pywebview raises
-  in `webview.start()` with the board already serving, and that traceback
-  was exit 1 with nothing on screen. It falls back to the browser now, and
-  `/api/shell` is a callable so it says so (invariant 2): the old
-  no-pywebview fallback had been telling a browser page it was native.
-  `tests/test_no_window.py`.
-  **upload-artifact drops file permissions**, so the macOS binary in every
-  release zip up to 1.3.1 was `-rw-r--r--` - checked with `zipinfo` on the
-  published 1.3.1 asset. `release.yml` puts `+x` back before zipping.
 - Code signing. Builds are unsigned, so Windows shows SmartScreen and macOS
   needs right-click → Open. Needs a certificate and an Apple developer
   account; nothing in the repo is blocking it.

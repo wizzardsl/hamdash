@@ -100,12 +100,45 @@ Terminal window, and press Return.
 
 ## Linux
 
+### Ubuntu, Debian and Mint
+
+1. Download **`hamdash_…_amd64.deb`**.
+2. Open it - most desktops offer to install it with their software
+   centre - or in a terminal, from the folder it is in:
+
+   ```bash
+   sudo apt install ./hamdash_1.8.0_amd64.deb
+   ```
+
+   with the version you downloaded. apt fetches what it needs (WebKitGTK
+   for the window, PortAudio for sound) by itself.
+3. hamdash is now in your applications menu, or run `hamdash`.
+
+It needs Ubuntu 24.04, Debian 13, Mint 22 or newer.
+
+**A radio on a serial port** - a USB CAT cable, or flrig or rigctld
+talking to one - needs your user in the `dialout` group, once:
+
+```bash
+sudo usermod -aG dialout $USER
+```
+
+then log out and back in.
+
+**To upgrade**, install the newer `.deb` the same way. It replaces the old
+version, files and all, and leaves your settings alone. **To remove it**,
+`sudo apt remove hamdash`; your settings in `~/.config/hamdash` stay, as
+they do on Windows.
+
+Versions up to 1.7.0 came as a zip only.
+
+### Any other Linux
+
 1. Download **`hamdash-linux-x64-….zip`** and unzip it somewhere
    permanent, for example `~/hamdash`.
 2. The window needs WebKitGTK, which a desktop Linux with GNOME or a GTK
-   browser already has. If it is missing (`sudo apt install
-   gir1.2-webkit2-4.1` on Ubuntu or Debian), hamdash still runs and opens
-   in your web browser instead.
+   browser already has. If it is missing, hamdash still runs and opens in
+   your web browser instead.
 3. Run `~/hamdash/hamdash`.
 
 **To upgrade**, close hamdash, delete the old folder, and unzip the new one

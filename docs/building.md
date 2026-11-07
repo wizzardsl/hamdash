@@ -84,6 +84,19 @@ in the browser - and the only thing missing is the window. It still relies on th
 machine having WebKitGTK installed, which every desktop Linux with a GNOME
 or GTK browser has.
 
+**The Linux package** is made by `tools/make_deb.py` from the same
+`dist/hamdash`: the build goes in `/opt/hamdash`, a `hamdash` command in
+`/usr/bin` runs it, with a menu entry, icons from `tools/make_icon.py`, and
+a dependency on the system's WebKitGTK and PortAudio. CI installs it with
+apt over an older version (a file only the old one had must be gone),
+runs both smoke tests against the installed copy and starts it once by
+its command, then removes it - and the settings folder must survive the
+lot.
+
+```bash
+python tools/make_deb.py     # -> dist/hamdash_X.Y.Z_amd64.deb (needs numpy, dpkg-deb)
+```
+
 **The Windows installer** is `installer/hamdash.iss` (Inno Setup 6), built
 from `dist/hamdash` by `build.yml` and tested there the way an operator
 would use it: installed silently, smoke-tested, installed again over itself

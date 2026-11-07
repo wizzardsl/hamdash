@@ -24,7 +24,8 @@ with you.
 
 Download it from the
 [releases page](https://github.com/wizzardsl/hamdash/releases/latest):
-**`hamdash-setup-…exe`** on Windows, a zip on macOS and Linux.
+**`hamdash-setup-…exe`** on Windows, **hamdash.app** in a zip on macOS, and
+**`hamdash_…_amd64.deb`** on Ubuntu, Debian and Mint (a zip for other Linux).
 [Installing and upgrading](docs/install.md) walks through it step by step.
 Upgrading never touches your settings, log or board, and
 **Settings → Help** says when there is a newer version.

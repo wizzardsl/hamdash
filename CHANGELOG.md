@@ -6,6 +6,13 @@ versions follow [SemVer](https://semver.org/). The version of record is
 
 ## [Unreleased]
 
+### Added
+- **A Linux package.** Ubuntu, Debian and Mint users can install
+  `hamdash_…_amd64.deb` like any other program: it appears in the
+  applications menu with its icon, apt fetches what it needs, a newer one
+  installs over it, and `sudo apt remove hamdash` takes it away while
+  keeping your settings. The zip stays for other distributions.
+
 ## [1.7.0]
 
 ### Added
