@@ -6,6 +6,8 @@ versions follow [SemVer](https://semver.org/). The version of record is
 
 ## [Unreleased]
 
+## [1.7.1]
+
 ### Added
 - **A Linux package.** Ubuntu, Debian and Mint users can install
   `hamdash_…_amd64.deb` like any other program: it appears in the

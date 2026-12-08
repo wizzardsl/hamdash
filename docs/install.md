@@ -107,7 +107,7 @@ Terminal window, and press Return.
    centre - or in a terminal, from the folder it is in:
 
    ```bash
-   sudo apt install ./hamdash_1.8.0_amd64.deb
+   sudo apt install ./hamdash_1.7.1_amd64.deb
    ```
 
    with the version you downloaded. apt fetches what it needs (WebKitGTK
