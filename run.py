@@ -456,7 +456,12 @@ def main() -> int:
         print(f"hamdash on {url}  (config in {cfg.home})")
         # Headless has no window to close, and a kill cannot be caught -
         # which matters because closing is what unkeys the radio.
-        print("stop it with Ctrl-C here, or `python run.py --stop` "
+        # The command that works where this is running: an installed copy
+        # has no run.py, and --stop looks in the same --home.
+        stop = "hamdash --stop" if getattr(sys, "frozen", False) else "python run.py --stop"
+        if args.home:
+            stop += f" --home {args.home}"
+        print(f"stop it with Ctrl-C here, or `{stop}` "
               "from another window on this machine")
         try:
             wsgi_serve(app, **kwargs)
