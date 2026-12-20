@@ -88,6 +88,7 @@ def _pairs(text: str) -> dict:
     return out
 
 
+EPOCH = "1900-01-01"   # "everything", said explicitly
 LOTW_REPORT = "https://lotw.arrl.org/lotwuser/lotwreport.adi"
 QRZ_API = "https://logbook.qrz.com/api"
 WRL_API = "https://api.worldradioleague.com"
@@ -133,11 +134,17 @@ class Lotw:
             "qso_qsldetail": "yes",
             "qso_mydetail": "yes",
         }
-        if since:
-            # LoTW wants yyyy-mm-dd here even though ADIF is yyyymmdd.
-            params["qso_qsorxsince" if confirmed_only else "qso_startdate"] = (
-                f"{since[:4]}-{since[4:6]}-{since[6:8]}" if len(since) == 8
-                else since)
+        # LoTW wants yyyy-mm-dd here even though ADIF is yyyymmdd.
+        day = (f"{since[:4]}-{since[4:6]}-{since[6:8]}" if len(since) == 8
+               else since)
+        # qso_qsorxsince is always sent. Left out, LoTW fills in "since your
+        # last query" and moves that marker on every query - so a pull after
+        # TQSL, a browser or another logger had asked got only what was new
+        # to *them*, and contacts LoTW held stayed unheld here and were
+        # offered for upload again.
+        params["qso_qsorxsince"] = day if (since and confirmed_only) else EPOCH
+        if since and not confirmed_only:
+            params["qso_startdate"] = day
         if owncall:
             params["qso_owncall"] = owncall
         try:

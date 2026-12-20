@@ -10,6 +10,11 @@ versions follow [SemVer](https://semver.org/). The version of record is
 - **Running headless, the stop hint names the right command**: `hamdash --stop`
   for an installed copy (it said `python run.py --stop`, which only works
   from source), with `--home` when one was given.
+- **Pull LoTW now sees everything LoTW holds.** It left LoTW to choose the
+  window, and LoTW's default is "since your last query" - which TQSL or a
+  browser visit moves - so contacts uploaded outside hamdash came back
+  missing and stayed counted under Push LoTW. Press Pull LoTW once after
+  upgrading and the count drops to what LoTW really lacks.
 
 ## [1.7.1]
 

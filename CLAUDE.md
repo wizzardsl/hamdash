@@ -1918,6 +1918,14 @@ shape, a host service on `Bus.listen`, off by default.
 - **LoTW push has no API.** ARRL takes signed `.tq8` only, and the certificate
   is inside TQSL. `Lotw.push` shells out to TQSL or refuses with what to do.
   Don't "simplify" this into an HTTP POST; there isn't one.
+- **LoTW's report has server-side state, and it is not ours.** Without
+  `qso_qsorxsince` it answers "since your last query" - the header says
+  `(system supplied default)` - and every query, by anybody, moves that
+  marker. A TQSL upload followed by Pull here returned nothing, so 34
+  contacts LoTW held stayed unheld and Push LoTW offered 126 where 92 were
+  missing. `Lotw.pull` always sends the window (`EPOCH` for everything).
+  Our own queries move the marker too, which only matters to software
+  that still relies on the default.
 - LoTW answers a bad password with an HTML page and a 200, so the pull checks
   the body looks like ADIF rather than trusting the status code.
 - **ADIF names some modes by family and member, and `submode` is a

@@ -53,6 +53,23 @@ class TestLotwPull(unittest.TestCase):
         self.assertEqual(get.call_args.kwargs["params"]["qso_startdate"],
                          "2026-01-01")
 
+    def test_the_window_is_never_left_to_lotw(self):
+        """Without qso_qsorxsince LoTW answers "since your last query",
+        server-side state anybody's query moves: a pull after a TQSL upload
+        got nothing and the contacts stayed pending here."""
+        for kw in ({}, {"since": "20260101"}, {"confirmed_only": True},
+                   {"since": "20260101", "confirmed_only": True}):
+            with self.subTest(**kw), mock.patch(
+                    "hamdash.services.qsl.requests.get",
+                    return_value=fake_response(ADIF)) as get:
+                Lotw("me", "pw").pull(**kw)
+                self.assertIn("qso_qsorxsince", get.call_args.kwargs["params"])
+        with mock.patch("hamdash.services.qsl.requests.get",
+                        return_value=fake_response(ADIF)) as get:
+            Lotw("me", "pw").pull()
+        self.assertEqual(get.call_args.kwargs["params"]["qso_qsorxsince"],
+                         "1900-01-01")
+
     def test_no_credentials_says_where_to_put_them(self):
         with self.assertRaises(SyncError) as cm:
             Lotw().pull()
