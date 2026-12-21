@@ -6,6 +6,8 @@ versions follow [SemVer](https://semver.org/). The version of record is
 
 ## [Unreleased]
 
+## [1.7.4]
+
 ### Added
 - **`--server`** runs hamdash headless, for a board you open in a browser
   (`--browser`, its older name, still works).
