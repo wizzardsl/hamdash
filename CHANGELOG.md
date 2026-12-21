@@ -17,6 +17,12 @@ versions follow [SemVer](https://semver.org/). The version of record is
   without stopping it. A second `--server` on the same settings is refused
   and says where the first one is.
 
+### Fixed
+- **The Windows app's window shows the board again.** From 1.6.0 to
+  1.7.3 it could open and stay empty, because of how the window's icon
+  was being set. Every Windows build now opens its window and checks the
+  board loads before it is published.
+
 ## [1.7.3]
 
 ### Fixed

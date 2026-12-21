@@ -20,6 +20,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -153,6 +154,28 @@ class TestTheWindowFitsTheScreen(unittest.TestCase):
                 self.assertIn("screen", [k.arg for k in node.keywords])
                 return
         self.fail("make_window() creates no window")
+
+
+class TestTheIconIsLinuxOnly(unittest.TestCase):
+    """webview.start(icon=...) on Windows left the WebView2 window open and
+    the board never loaded in it, from 1.6.0 to 1.7.3 - found by the
+    Windows runner, where 1.5.0 passed and every later release failed."""
+
+    def test_both_starts_go_through_start_options(self):
+        self.assertEqual(RUN_PY.count("webview.start(**start_options())"), 2)
+        self.assertNotIn("webview.start(icon=", RUN_PY)
+
+    def test_only_linux_gets_the_icon(self):
+        import run
+        for platform, has in (("linux", True), ("win32", False), ("darwin", False)):
+            with self.subTest(platform), mock.patch.object(run.sys, "platform", platform):
+                self.assertEqual("icon" in run.start_options(), has)
+
+    def test_every_windows_build_opens_its_window(self):
+        build = (ROOT / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
+        at = build.index("Smoke test the desktop window (Windows)")
+        self.assertIn("smoke_frozen.py --window", build[at:at + 400])
+        self.assertIn("second_launch_check.py", build[at:at + 400])
 
 
 if __name__ == "__main__":

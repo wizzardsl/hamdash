@@ -209,6 +209,16 @@ and `tests/test_packaging.py` checks they still agree on the flag.
 binary, and onefile unpacks its whole bundle on every launch: five cards would
 mean five unpacks of the same tens of megabytes before the board painted.
 
+**8b. `webview.start()` gets the icon on Linux only (`start_options`).**
+Passed on Windows from 1.5.1, it left the WebView2 window open with the
+board never loaded - `native` true, nobody on the bus - in every release
+from 1.6.0 to 1.7.3, and every release job passed, because only
+`windows-check.yml`, run by hand, opened a window on Windows. Found by
+running that check on tags: 1.5.0 passed on the same day's runner, 1.6.0
+failed, and dropping the argument fixed the current tree. The Windows
+build job now opens its window and runs `tools/second_launch_check.py`
+on every build. Windows takes the exe's icon, which the spec sets.
+
 **8a. A frozen Linux build's children must not inherit its library
 path.** The bootloader sets `LD_LIBRARY_PATH` to `_internal` (and keeps any
 earlier value as `_ORIG`), so every system program hamdash starts loaded

@@ -74,6 +74,17 @@ jobs:
         if: runner.os == 'Linux'
         run: xvfb-run -a python tools/smoke_frozen.py --window
 
+      # The same on Windows, with WebView2. Only windows-check.yml ran it
+      # before, by hand, so from 1.6.0 to 1.7.3 every Windows release
+      # opened a window that never loaded the board (an `icon=` passed to
+      # webview.start) and every release job passed. With it, a second
+      # launch: it must show the running board, not start another.
+      - name: Smoke test the desktop window (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          python tools/smoke_frozen.py --window
+          python tools/second_launch_check.py
+
       # The .deb, from the build above: what an Ubuntu, Debian or Mint user
       # installs. tools/make_deb.py says what goes where and why.
       - name: Package (Linux)

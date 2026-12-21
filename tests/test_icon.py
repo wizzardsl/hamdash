@@ -123,8 +123,11 @@ class TestWhereItIsUsed(unittest.TestCase):
 
     def test_the_window_takes_it(self):
         run_py = (ROOT / "run.py").read_text(encoding="utf-8")
-        self.assertIn('webview.start(icon=str(BUNDLED_STATIC / "icon" / "hamdash-512.png"))',
+        # Through start_options, and on Linux only: on Windows the argument
+        # left the window empty (test_no_window.TestTheIconIsLinuxOnly).
+        self.assertIn('{"icon": str(BUNDLED_STATIC / "icon" / "hamdash-512.png")}',
                       run_py)
+        self.assertIn("webview.start(**start_options())", run_py)
 
 
 if __name__ == "__main__":
