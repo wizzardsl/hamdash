@@ -282,14 +282,26 @@ def note_running(cfg, host: str, port: int, url: str) -> None:
         pass
 
 
-def clear_running(cfg) -> None:
+def clear_running(cfg, mine: bool = False) -> None:
+    """Remove the note; with `mine`, only if this process wrote it.
+
+    A second instance on the same home - a menu launch beside a headless
+    board - overwrites the note, and used to delete it on the way out, so
+    `--stop` then had nothing to find and the board it was meant for kept
+    running an old version through an upgrade.
+    """
+    note = cfg.home / RUNNING
     try:
-        (cfg.home / RUNNING).unlink(missing_ok=True)
-    except OSError:
+        if mine:
+            at = json.loads(note.read_text(encoding="utf-8"))
+            if at.get("pid") != os.getpid():
+                return
+        note.unlink(missing_ok=True)
+    except (OSError, ValueError):
         pass
 
 
-def stop_running(cfg) -> int:
+def stop_running(cfg, port: int = 0) -> int:
     """`python run.py --stop`: ask the instance recorded here to close.
 
     The point is that a kill cannot be caught. On Windows a headless
@@ -300,19 +312,27 @@ def stop_running(cfg) -> int:
     """
     import requests
     note = cfg.home / RUNNING
-    if not note.exists():
-        print(f"no running hamdash recorded in {cfg.home}", file=sys.stderr)
+    if port:
+        # Named outright: the note may be another instance's, or gone.
+        at = {"url": f"http://127.0.0.1:{port}"}
+    elif not note.exists():
+        print(f"no running hamdash recorded in {cfg.home} - "
+              "name it with --stop --port N", file=sys.stderr)
         return 1
-    try:
-        at = json.loads(note.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        print(f"{note} is unreadable; deleting it", file=sys.stderr)
-        clear_running(cfg)
-        return 1
+    else:
+        try:
+            at = json.loads(note.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            print(f"{note} is unreadable; deleting it", file=sys.stderr)
+            clear_running(cfg)
+            return 1
     url = at.get("url") or f"http://127.0.0.1:{at.get('port')}"
     try:
         r = requests.post(f"{url}/api/shutdown", timeout=10)
     except requests.RequestException as exc:
+        if port:
+            print(f"nothing answering at {url} ({exc})", file=sys.stderr)
+            return 1
         print(f"nothing answering at {url} ({exc}); clearing the note",
               file=sys.stderr)
         clear_running(cfg)
@@ -330,7 +350,8 @@ def stop_running(cfg) -> int:
         try:
             requests.get(f"{url}/api/health", timeout=1)
         except requests.RequestException:
-            clear_running(cfg)
+            if not port:
+                clear_running(cfg)
             print("stopped")
             return 0
     print("it is still answering; it may be stuck", file=sys.stderr)
@@ -437,7 +458,7 @@ def main() -> int:
     args = ap.parse_args()
 
     if args.stop:
-        return stop_running(Config(args.home))
+        return stop_running(Config(args.home), args.port)
 
     port = args.port or (8765 if args.browser else free_port())
 
@@ -486,7 +507,7 @@ def main() -> int:
             if closed:
                 return
             closed.append(True)
-        clear_running(cfg)
+        clear_running(cfg, mine=True)
         try:
             native_windows.close_all()
         except Exception:                               # noqa: BLE001

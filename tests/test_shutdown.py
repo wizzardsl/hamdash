@@ -145,7 +145,40 @@ class TestTheNoteItLeaves(unittest.TestCase):
 
     def test_run_py_writes_and_clears_it(self):
         self.assertIn("note_running(cfg, args.host, port, url)", RUN_PY)
-        self.assertIn("clear_running(cfg)", RUN_PY)
+        self.assertIn("clear_running(cfg, mine=True)", RUN_PY)
+
+    def test_an_instance_leaves_another_ones_note_alone(self):
+        """A menu launch beside the headless board overwrote the note and
+        deleted it on exit, so --stop found nothing and the board ran its
+        old version through an upgrade."""
+        import json, os, run
+        from types import SimpleNamespace
+        home = Path(tempfile.mkdtemp(prefix="hamdash-note-"))
+        self.addCleanup(shutil.rmtree, home, True)
+        cfg = SimpleNamespace(home=home)
+        note = home / run.RUNNING
+        note.write_text(json.dumps({"pid": os.getpid() + 1, "port": 4444}))
+        run.clear_running(cfg, mine=True)
+        self.assertTrue(note.exists())
+        note.write_text(json.dumps({"pid": os.getpid(), "port": 4444}))
+        run.clear_running(cfg, mine=True)
+        self.assertFalse(note.exists())
+
+    def test_stop_can_name_the_port(self):
+        import run
+        from types import SimpleNamespace
+        from unittest import mock
+        home = Path(tempfile.mkdtemp(prefix="hamdash-note-"))
+        self.addCleanup(shutil.rmtree, home, True)
+        posted = []
+
+        def post(url, timeout):
+            posted.append(url)
+            return mock.Mock(ok=True, status_code=200)
+        with mock.patch("requests.post", post), \
+                mock.patch("requests.get", side_effect=__import__("requests").ConnectionError):
+            self.assertEqual(run.stop_running(SimpleNamespace(home=home), 4444), 0)
+        self.assertEqual(posted, ["http://127.0.0.1:4444/api/shutdown"])
 
     def test_stop_is_handled_before_the_host_is_built(self):
         """--stop must not take the log file or start a server, the same
