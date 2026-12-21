@@ -6,6 +6,12 @@ versions follow [SemVer](https://semver.org/). The version of record is
 
 ## [Unreleased]
 
+### Fixed
+- **Push LoTW works from the Linux package.** TQSL crashed on every upload
+  ("Failed loading SDL3 library"), because hamdash handed the programs it
+  starts its own bundled libraries. TQSL, rigctld, the file manager and the
+  web browser now start with the system's.
+
 ## [1.7.2]
 
 ### Fixed

@@ -52,6 +52,33 @@ def ensure_streams() -> None:
             setattr(sys, name, open(os.devnull, "w", encoding="utf-8"))
 
 
+LIBRARY_PATHS = ("LD_LIBRARY_PATH",)
+
+
+def restore_system_libraries(environ=None, frozen=None) -> None:
+    """Hand the programs we start the system's libraries, not ours.
+
+    A frozen Linux build runs with LD_LIBRARY_PATH pointing at its own
+    _internal folder (the bootloader sets it, and keeps any earlier value
+    as LD_LIBRARY_PATH_ORIG). Every child inherits it, so a system program
+    loads hamdash's bundled copies of shared libraries: TQSL died with
+    "Failed loading SDL3 library" and exit -6 on every LoTW push, and
+    rigctld, `rigctl -l`, xdg-open and the browser launcher took the same
+    risk. The loader reads the variable once, at process start, so putting
+    it back here changes nothing for this process - only for its children.
+    Cards re-exec this binary, whose bootloader sets it again for itself.
+    """
+    environ = os.environ if environ is None else environ
+    if not (getattr(sys, "frozen", False) if frozen is None else frozen):
+        return
+    for key in LIBRARY_PATHS:
+        orig = environ.pop(key + "_ORIG", None)
+        if orig is not None:
+            environ[key] = orig
+        else:
+            environ.pop(key, None)
+
+
 def run_card(entry: str) -> int:
     """Be the interpreter for one card, then exit with it.
 
@@ -359,6 +386,7 @@ def main() -> int:
     # also the card runner, and a card process must not build a Config, take
     # the log file or start a server. proc.card_command() is the other half.
     ensure_streams()
+    restore_system_libraries()
     if len(sys.argv) >= 3 and sys.argv[1] == "--run-card":
         return run_card(sys.argv[2])
 

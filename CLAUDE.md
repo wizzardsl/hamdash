@@ -209,6 +209,18 @@ and `tests/test_packaging.py` checks they still agree on the flag.
 binary, and onefile unpacks its whole bundle on every launch: five cards would
 mean five unpacks of the same tens of megabytes before the board painted.
 
+**8a. A frozen Linux build's children must not inherit its library
+path.** The bootloader sets `LD_LIBRARY_PATH` to `_internal` (and keeps any
+earlier value as `_ORIG`), so every system program hamdash starts loaded
+the bundle's copies of shared libraries: TQSL died on every LoTW push with
+"Failed loading SDL3 library", exit -6 - and nothing caught it,
+because the .deb's tests never start an outside program.
+`run.restore_system_libraries()` puts it back first thing in `main()` -
+the loader read it at process start, so hamdash itself is unaffected, and
+cards re-exec the binary, whose bootloader sets it again. Checked by
+running TQSL through `--run-card` in the old and new builds; anything new
+that runs a system program is covered by it rather than needing its own.
+
 **8. `console=False` means `sys.stdout` is None.** In a windowed PyInstaller
 build every `print()` raises `AttributeError` on NoneType — including the one
 in `proc._drain` that relays a card's output, which would kill the drain
