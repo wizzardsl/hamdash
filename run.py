@@ -406,6 +406,20 @@ def bring_forward(window) -> bool:
     return True
 
 
+def start_options() -> dict:
+    """What webview.start() is given. The icon on Linux only, where GTK
+    reads it; Windows takes the exe's, which the spec sets.
+
+    Passed on Windows too from 1.5.1 to 1.7.3, and on the Windows runner
+    the window then opened and never loaded the board - `native` true,
+    nothing on the bus - in every release from 1.6.0, while 1.5.0 passed
+    the same check on the same day's runner.
+    """
+    if sys.platform.startswith("linux"):
+        return {"icon": str(BUNDLED_STATIC / "icon" / "hamdash-512.png")}
+    return {}
+
+
 def make_window(webview, url: str, js_api):
     """The board's window, sized from the primary screen."""
     try:
@@ -482,7 +496,7 @@ def open_viewer(url: str, cfg) -> int:
     try:
         window = make_window(webview, url, native_windows.PopoutApi())
         native_windows.attach_main(window)
-        webview.start(icon=str(BUNDLED_STATIC / "icon" / "hamdash-512.png"))
+        webview.start(**start_options())
     except Exception as exc:                            # noqa: BLE001
         logging.getLogger("hamdash").warning(
             "no desktop window (%s); opening %s in the browser", exc, url)
@@ -736,7 +750,7 @@ def main() -> int:
     try:
         # The window's own icon on Linux (GTK and Qt read it); Windows
         # takes the exe's, which the spec gives it.
-        webview.start(icon=str(BUNDLED_STATIC / "icon" / "hamdash-512.png"))
+        webview.start(**start_options())
     except Exception as exc:                            # noqa: BLE001
         # No GUI toolkit pywebview can use - on Linux, GTK or Qt with
         # Python bindings, which a pip-installed pywebview does not bring.
