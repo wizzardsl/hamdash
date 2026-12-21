@@ -71,9 +71,12 @@ python3 -m venv --system-site-packages .venv
 .venv/bin/pip install -r requirements.txt pyinstaller
 ```
 
-A build made from that environment carries GTK with it (about 300 MB,
-against 93 MB without) and opens its own window. CI builds Linux exactly
-this way, and checks the window on a virtual screen:
+A build made from that environment carries PyGObject and opens its own
+window with the system's GTK and WebKit, which it does not bundle - a copy
+of GTK from the build machine under a newer system's WebKit never opens a
+window, so the machine that runs it needs `gir1.2-webkit2-4.1` installed
+(the `.deb` depends on it). CI builds Linux exactly this way, and checks
+the window on a virtual screen:
 
 ```bash
 xvfb-run -a python tools/smoke_frozen.py --window

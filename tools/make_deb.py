@@ -25,10 +25,11 @@ the operator installs their other radio software as:
   installer needed `[InstallDelete]` for - and the settings are in
   ~/.config/hamdash, which no package touches. Removing the package leaves
   them, as uninstalling on Windows does.
-* **Depends on the system's WebKitGTK and PortAudio**, which are what the
-  zip has always needed (docs/install.md) and what the CI job builds and
-  tests against: the bundle carries GTK, but WebKit runs helper programs
-  from their system path. libc 2.39 is Ubuntu 24.04, the build machine.
+* **Depends on the system's WebKitGTK, GTK and PortAudio.** The bundle
+  carries none of the GTK stack (hamdash.spec says why: a 24.04 GTK under
+  26.10's WebKit never opened a window), so the system supplies all of it,
+  and girepository for the bundled PyGObject. libc 2.39 is Ubuntu 24.04,
+  the build machine.
 * **StartupWMClass is "Hamdash", capitalised, and that was measured.**
   pywebview's GTK backend names nothing, so GTK takes the program's name:
   the board's window reads WM_CLASS "hamdash", "Hamdash" (xprop on Xvfb,
@@ -56,7 +57,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 PACKAGE = "hamdash"
 ARCH = "amd64"
 ICON_SIZES = (16, 24, 32, 48, 64, 128, 256, 512)
-DEPENDS = "libc6 (>= 2.39), gir1.2-webkit2-4.1, libportaudio2"
+DEPENDS = ("libc6 (>= 2.39), gir1.2-webkit2-4.1, gir1.2-gtk-3.0, "
+           "libgirepository-1.0-1, libportaudio2")
 SUGGESTS = "flrig, libhamlib-utils, wsjtx"
 MAINTAINER = "Wizzardsl <119893508+wizzardsl@users.noreply.github.com>"
 HOMEPAGE = "https://github.com/wizzardsl/hamdash"

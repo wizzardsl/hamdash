@@ -3172,7 +3172,22 @@ tested and the page says so.
 - **Linux is a `.deb` and a zip, both from one build.** The build job uses
   the **system** Python (`ubuntu-24.04`, no setup-python), because
   `python3-gi` is built for it, in a venv made `--system-site-packages`;
-  the bundle then carries GTK (295 MB) and opens its own window.
+  the bundle then carries PyGObject and opens its own window.
+  **It carries no GTK, and that is the fix for a window that never
+  opened.** The system's WebKit is always the one used (it runs helpers
+  from its system path), and under 1.7.2 it loaded the bundle's 24.04
+  GLib on the station's Ubuntu 26.10: libsecret wanted
+  `g_variant_builder_init_static`, WebKit failed to load, and the log
+  said `Could not locate webkit_get_major_version` - naming JavaScriptCore,
+  the library that *had* loaded. `hamdash.spec` drops everything `ldd`
+  says the system's WebKit, girepository, gio modules and pixbuf loaders
+  link to, plus GTK's data, and `run.use_system_gtk()` clears what
+  PyInstaller's GTK hooks still aim at the bundle (a pixbuf cache that
+  is not there, GTK_DATA_PREFIX hiding the themes). 171 MB -> ~80 MB.
+  Proven by stripping the real 1.7.2 bundle the same way and opening a
+  WebKit 2.52 window from it, and by a station build's `--window` smoke.
+  **Any bundled library a newer system's WebKit also loads is this bug
+  again** - check `ldd` of the system's libwebkit2gtk before keeping one.
   `smoke_frozen.py --window` under `xvfb-run` is the check that matters: a
   build with no toolkit passes the plain smoke test, since the app falls
   back to the browser. **A window that cannot open used to end the
@@ -3188,8 +3203,8 @@ tested and the page says so.
   `make_icon.py`, no maintainer scripts - dpkg's triggers refresh the menu
   and icons, and an upgrade drops files the new version lacks, which the
   Windows installer needed `[InstallDelete]` for. It depends on the
-  system's WebKitGTK and PortAudio even though GTK is bundled, because
-  WebKit runs helper programs from their system path. libc 2.39 because
+  system's WebKitGTK, GTK, girepository and PortAudio, which supply
+  everything the bundle leaves out. libc 2.39 because
   CI builds on 24.04. **`StartupWMClass` is `Hamdash`, measured**: the
   packaged window reads WM_CLASS `"hamdash", "Hamdash"` (xprop on Xvfb),
   GTK capitalising the class from the program name since pywebview names

@@ -79,6 +79,39 @@ def restore_system_libraries(environ=None, frozen=None) -> None:
             environ.pop(key, None)
 
 
+GTK_HOOK_VARS = ("GI_TYPELIB_PATH", "GIO_MODULE_DIR", "GTK_DATA_PREFIX",
+                 "GTK_EXE_PREFIX", "GTK_PATH", "PANGO_LIBDIR",
+                 "PANGO_SYSCONFDIR", "GDK_PIXBUF_MODULE_FILE")
+
+
+def use_system_gtk(environ=None, bundle=None, linux=None) -> None:
+    """Undo what PyInstaller's GTK runtime hooks aimed at the bundle.
+
+    The Linux build carries no GTK, GLib, typelibs or pixbuf loaders - the
+    system's WebKit needs the system's (hamdash.spec says why) - but the
+    hooks still run, because `gi` is bundled, and they point GTK, pango,
+    gio and gdk-pixbuf at folders inside the bundle. Some of those are
+    harmless when empty; GDK_PIXBUF_MODULE_FILE is set to a cache that is
+    not there, which leaves GTK unable to load an image, and GTK_DATA_PREFIX
+    hides the system's themes. WebKit's helper processes inherit all of it.
+    """
+    environ = os.environ if environ is None else environ
+    bundle = getattr(sys, "_MEIPASS", None) if bundle is None else bundle
+    if not bundle or not (sys.platform.startswith("linux") if linux is None
+                          else linux):
+        return
+    for key in GTK_HOOK_VARS:
+        if environ.get(key, "").startswith(bundle):
+            environ.pop(key)
+    ours = os.path.join(bundle, "share")
+    dirs = [d for d in environ.get("XDG_DATA_DIRS", "").split(os.pathsep)
+            if d and d.rstrip("/") != ours]
+    if dirs:
+        environ["XDG_DATA_DIRS"] = os.pathsep.join(dirs)
+    else:
+        environ.pop("XDG_DATA_DIRS", None)
+
+
 def run_card(entry: str) -> int:
     """Be the interpreter for one card, then exit with it.
 
@@ -387,6 +420,7 @@ def main() -> int:
     # the log file or start a server. proc.card_command() is the other half.
     ensure_streams()
     restore_system_libraries()
+    use_system_gtk()
     if len(sys.argv) >= 3 and sys.argv[1] == "--run-card":
         return run_card(sys.argv[2])
 

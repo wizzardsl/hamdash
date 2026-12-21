@@ -61,7 +61,8 @@ class TestTheLayout(unittest.TestCase):
         f = self.fields()
         self.assertEqual((f["Package"], f["Version"], f["Architecture"],
                           f["Section"]), ("hamdash", "1.7.1", "amd64", "hamradio"))
-        for dep in ("gir1.2-webkit2-4.1", "libportaudio2", "libc6 (>= 2.39)"):
+        for dep in ("gir1.2-webkit2-4.1", "gir1.2-gtk-3.0", "libgirepository-1.0-1",
+                    "libportaudio2", "libc6 (>= 2.39)"):
             self.assertIn(dep, f["Depends"])
         self.assertGreater(int(f["Installed-Size"]), 0)
 

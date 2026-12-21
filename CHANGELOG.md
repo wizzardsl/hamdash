@@ -11,6 +11,10 @@ versions follow [SemVer](https://semver.org/). The version of record is
   ("Failed loading SDL3 library"), because hamdash handed the programs it
   starts its own bundled libraries. TQSL, rigctld, the file manager and the
   web browser now start with the system's.
+- **The Linux app opens its own window on newer Ubuntu releases.** On
+  Ubuntu 26.10 it started in the browser every time, because the copy of
+  GTK it carried was older than the system's WebKit expected. It now uses
+  the system's GTK throughout, and the download is half the size.
 
 ## [1.7.2]
 
