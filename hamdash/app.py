@@ -115,6 +115,8 @@ STREAM_CHUNK = 65536
 # How long a contact from WSJT-X waits for its callsign lookup before it
 # is logged without one. Usually answered from the cache in milliseconds.
 ENRICH_WAIT = 5.0
+VIEWER_LEASE = 30.0     # a window onto the board renews every VIEWER_RENEW s
+VIEWER_RENEW = 10.0
 
 HOP_BY_HOP = {"content-encoding", "content-length", "transfer-encoding",
               "connection", "keep-alive", "upgrade", "proxy-authenticate",
@@ -141,16 +143,25 @@ def reachable(host: str) -> str:
 
 
 def create_app(cfg: Config, host: str = "127.0.0.1", port: int = 8765,
-               native=False, on_quit=None, check_updates=False):
+               native=False, on_quit=None, check_updates=False,
+               on_front=None):
     static = BUNDLED_STATIC
     app = Flask(__name__, static_folder=None)
+
+    # Windows opened onto this board by a second launch (run.py: a click on
+    # the icon while the board runs headless). Each holds a lease it renews,
+    # so one that crashed cannot leave the board saying "native" for ever.
+    viewers: dict[str, float] = {}
 
     def in_window() -> bool:
         # A callable because the launcher can find out too late: a build
         # with no GUI toolkit fails in webview.start(), after this app is
         # serving, and the board then carries on in a browser - which must
         # be told it is one (invariant 2).
-        return bool(native() if callable(native) else native)
+        if native() if callable(native) else native:
+            return True
+        now = time.monotonic()
+        return any(until > now for until in list(viewers.values()))
     # Cards dial this, so it must be dialable: see reachable().
     host_url = f"http://{reachable(host)}:{port}"
 
@@ -346,6 +357,41 @@ def create_app(cfg: Config, host: str = "127.0.0.1", port: int = 8765,
         they hand the URL to the OS (Windows then offers to find an app for
         the 'about:' link), so the pop-out backend is chosen from this."""
         return jsonify(native=in_window(), platform=sys.platform)
+
+    @app.post("/api/shell/viewer")
+    def shell_viewer():
+        """A window onto this board, opened by another launch, says it is
+        there (`on: true`, renewed every few seconds) and when it closes.
+        While one is open the pages in it are in a native shell, and
+        invariant 2 is decided from /api/shell. Only from this machine -
+        a window is always opened here."""
+        if not is_this_machine(request.remote_addr or ""):
+            return jsonify(error="only from the machine hamdash runs on"), 403
+        body = request.get_json(silent=True) or {}
+        vid = str(body.get("id") or "")[:64]
+        if not vid:
+            return jsonify(error="id is required"), 400
+        if body.get("on"):
+            viewers[vid] = time.monotonic() + VIEWER_LEASE
+        else:
+            viewers.pop(vid, None)
+        return jsonify(ok=True, native=in_window())
+
+    @app.post("/api/window/front")
+    def window_front():
+        """Bring this board's own window forward - a second click on the
+        icon, which should show the running app rather than start another.
+        `window: false` means there is none (running headless), and the
+        caller opens one onto it instead."""
+        if not is_this_machine(request.remote_addr or ""):
+            return jsonify(error="only from the machine hamdash runs on"), 403
+        shown = False
+        if on_front is not None:
+            try:
+                shown = bool(on_front())
+            except Exception as exc:                    # noqa: BLE001
+                LOG.warning("could not bring the window forward: %s", exc)
+        return jsonify(ok=True, window=shown)
 
     @app.get("/api/ping")
     def ping():

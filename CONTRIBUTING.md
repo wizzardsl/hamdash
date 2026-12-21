@@ -17,7 +17,7 @@ card does not need to live in this repository to be useful to you.
 ```bash
 pip install -r requirements.txt
 python run.py --home ./dev        # a throwaway config directory
-python run.py --browser --home ./dev
+python run.py --server --home ./dev
 ```
 
 The radio defaults to **mock mode**, so everything works with no hardware.

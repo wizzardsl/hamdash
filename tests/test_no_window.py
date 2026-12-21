@@ -31,11 +31,15 @@ from hamdash.config import Config                       # noqa: E402
 RUN_PY = (ROOT / "run.py").read_text(encoding="utf-8")
 
 
-def _main():
+def _fn(name):
     for node in ast.walk(ast.parse(RUN_PY)):
-        if isinstance(node, ast.FunctionDef) and node.name == "main":
+        if isinstance(node, ast.FunctionDef) and node.name == name:
             return node
-    raise AssertionError("run.py has no main()")
+    raise AssertionError(f"run.py has no {name}()")
+
+
+def _main():
+    return _fn("main")
 
 
 def _sets_browser(handler) -> bool:
@@ -132,19 +136,23 @@ class TestTheWindowFitsTheScreen(unittest.TestCase):
         self.assertEqual(self.size([]), (1440, 900, 960, 640))
 
     def test_main_asks_the_screen(self):
-        main = ast.unparse(_main())
-        self.assertIn("window_size(", main)
-        self.assertIn("webview.screens", main)
-        self.assertNotIn("width=1440", main)
+        """Through make_window, which the board's own window and a window
+        onto a running board (open_viewer) both use."""
+        made = ast.unparse(_fn("make_window"))
+        self.assertIn("window_size(", made)
+        self.assertIn("webview.screens", made)
+        self.assertNotIn("width=1440", made)
+        self.assertIn("make_window(", ast.unparse(_main()))
+        self.assertIn("make_window(", ast.unparse(_fn("open_viewer")))
 
     def test_it_is_placed_on_that_screen(self):
         """Left to WinForms' CenterScreen, the right-sized window still
         opened off the edge of the runner's screen."""
-        for node in ast.walk(_main()):
+        for node in ast.walk(_fn("make_window")):
             if isinstance(node, ast.Call) and ast.unparse(node.func) == "webview.create_window":
                 self.assertIn("screen", [k.arg for k in node.keywords])
                 return
-        self.fail("main() creates no window")
+        self.fail("make_window() creates no window")
 
 
 if __name__ == "__main__":

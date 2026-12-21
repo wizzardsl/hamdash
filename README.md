@@ -35,7 +35,7 @@ Upgrading never touches your settings, log or board, and
 ```bash
 pip install -r requirements.txt
 python run.py                 # native window (pywebview)
-python run.py --browser       # serve on http://127.0.0.1:8765 instead
+python run.py --server        # headless: serve on http://127.0.0.1:8765
 python run.py --home ./dev    # use a throwaway config directory
 python run.py --stop          # ask a running one to close properly
 ```
@@ -200,7 +200,7 @@ computer it runs on. `--host` changes that, which is how you use the board
 from a tablet on the sofa or a second PC:
 
 ```bash
-python run.py --host 192.168.1.50 --port 4444 --browser
+python run.py --host 192.168.1.50 --port 4444 --server
 ```
 
 > **There is no login.** Anyone who can reach that address can tune your

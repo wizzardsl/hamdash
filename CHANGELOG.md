@@ -6,6 +6,17 @@ versions follow [SemVer](https://semver.org/). The version of record is
 
 ## [Unreleased]
 
+### Added
+- **`--server`** runs hamdash headless, for a board you open in a browser
+  (`--browser`, its older name, still works).
+
+### Changed
+- **Clicking the icon shows the hamdash that is running** instead of
+  starting a second copy on the same settings: its window comes to the
+  front, or, if it runs headless, a window opens onto it that closes
+  without stopping it. A second `--server` on the same settings is refused
+  and says where the first one is.
+
 ## [1.7.3]
 
 ### Fixed

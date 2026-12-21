@@ -805,6 +805,33 @@ naming the live one; `services/rigs.py` holds the backends and the manager.
   probe sets it too - **on POSIX only**, because on Windows the same
   option lets a bind succeed over a live listener, which would make the
   check never fire.
+- **One hamdash per config directory; a second launch shows the first.**
+  A menu click while the board ran headless started a second copy on the
+  same settings - four were found running at once on the station: two
+  writers on one log, a fight over WSJT-X's port (whoever restarted last
+  lost it), PSK Reporter spots uploaded twice, and `running.json`
+  overwritten so `--stop` reached the wrong one and the real board ran
+  1.7.1 through two upgrades. `main()` now asks `find_running()` - the
+  note, *and* an answer from `/api/ping`, since a killed copy leaves a
+  note - before it binds or builds anything. A window launch then posts
+  `/api/window/front` (the board brings its own window forward,
+  `bring_forward`) or, for a headless board, `open_viewer()` opens a
+  window onto it: no server, no cards, nothing that touches the radio,
+  and closing it closes only it. A second `--server` is refused by name.
+  **The viewer has to make the board answer "native"**, because pop-outs
+  are chosen from `/api/shell` (invariant 2) and that was a server-wide
+  flag meaning "the board has its own window". It holds a lease
+  (`/api/shell/viewer`, `VIEWER_LEASE` renewed every `VIEWER_RENEW`) taken
+  before the page loads, so a viewer that crashes cannot leave a headless
+  board saying native for ever. A browser elsewhere on the LAN is told
+  "native" while any window is open - true before this too, for a board
+  with its own window, and harmless: it gets the honest "no bridge"
+  error rather than `window.open`. Proven on the frozen build under Xvfb:
+  a refused second `--server`, a viewer whose cards stayed the server's,
+  `native` true while it was open and false the moment a real
+  WM_DELETE_WINDOW closed it with the server still up, and a second click
+  on a windowed board exiting in 1.3 s with the window brought forward.
+  `tests/test_one_instance.py`.
 - **Headless has no window, so there was no safe way to stop it.** The
   signal handlers cover Ctrl-C in its own console and a native window can
   be asked to close; `--browser` has neither, and on Windows `taskkill`

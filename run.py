@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """hamdash launcher.
 
-    python run.py              native desktop window (needs pywebview)
-    python run.py --browser    serve only, open it yourself
+    python run.py              native desktop window (needs pywebview);
+                               if one is already running for this config,
+                               shows it instead of starting another
+    python run.py --server     headless: serve the board, open it in a browser
+                               (--browser is the older name for the same)
     python run.py --port 8765  pin the port
     python run.py --run-card <entry>   run one card in this process
 
@@ -32,7 +35,7 @@ import urllib.request
 from pathlib import Path
 
 from hamdash import __version__
-from hamdash.app import create_app, reachable
+from hamdash.app import VIEWER_RENEW, create_app, reachable
 from hamdash.config import BUNDLED_STATIC, Config
 from hamdash import windows as native_windows
 from hamdash.services import diagnostics
@@ -358,6 +361,140 @@ def stop_running(cfg, port: int = 0) -> int:
     print("it is still answering; it may be stuck", file=sys.stderr)
     return 1
 
+def find_running(cfg) -> str | None:
+    """The address of a hamdash already serving this config directory.
+
+    Its note says where it is, and it has to answer: a note left by a copy
+    that was killed is not an instance.
+    """
+    try:
+        at = json.loads((cfg.home / RUNNING).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    url = at.get("url") or f"http://127.0.0.1:{at.get('port')}"
+    try:
+        with urllib.request.urlopen(f"{url}/api/ping", timeout=1.5) as r:
+            return url if r.status == 200 else None
+    except (OSError, ValueError):
+        return None
+
+
+def _post(url: str, body: dict | None = None, timeout: float = 3) -> dict:
+    req = urllib.request.Request(url, data=json.dumps(body or {}).encode(),
+                                 headers={"Content-Type": "application/json"},
+                                 method="POST")
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read() or b"{}")
+
+
+def bring_forward(window) -> bool:
+    """Show the board's own window and put it in front of the others."""
+    if window is None:
+        return False
+    for step in ("restore", "show"):
+        try:
+            getattr(window, step)()
+        except Exception:                               # noqa: BLE001
+            pass
+    try:
+        # Neither toolkit has a "raise" pywebview exposes; on top and back
+        # is the one that works on GTK and WinForms alike.
+        window.on_top = True
+        window.on_top = False
+    except Exception:                                   # noqa: BLE001
+        pass
+    return True
+
+
+def make_window(webview, url: str, js_api):
+    """The board's window, sized from the primary screen."""
+    try:
+        # Reading the screens starts the GUI toolkit, so with none it
+        # raises here - before the window exists. The default size is
+        # fine then: webview.start() fails the same way and the board
+        # carries on in the browser.
+        found = list(webview.screens)
+    except Exception:                                   # noqa: BLE001
+        found = []
+    screens = [(s.width, s.height) for s in found]
+    width, height, least_w, least_h = window_size(screens)
+    logging.getLogger("hamdash").info(
+        "window %dx%d on screen %s", width, height,
+        "x".join(map(str, screens[0])) if screens else "unknown")
+    # Handed the screen, pywebview centres the window on it itself. Without
+    # one, WinForms' own CenterScreen put a 921x691 window at (165, 160)
+    # on a 1024x768 runner - the right size, still off the edge.
+    return webview.create_window("hamdash", url, width=width, height=height,
+                                 min_size=(least_w, least_h), js_api=js_api,
+                                 screen=found[0] if found else None)
+
+
+def show_running(url: str, cfg) -> int:
+    """A second launch - another click on the icon - shows the running
+    board instead of starting a second one on the same config.
+
+    Two on one config split the log, fight over WSJT-X's port and upload
+    to PSK Reporter twice; and a click on an app's icon means "show me the
+    app". If the board has its own window it is brought forward; if it is
+    running headless (`--server`), a window is opened onto it, and closing
+    that window closes only the window - the board carries on.
+    """
+    log = logging.getLogger("hamdash")
+    try:
+        if _post(f"{url}/api/window/front").get("window"):
+            log.info("already running at %s; brought its window forward", url)
+            return 0
+    except (OSError, ValueError):
+        pass
+    log.info("already running at %s; opening a window onto it", url)
+    return open_viewer(url, cfg)
+
+
+def open_viewer(url: str, cfg) -> int:
+    """A window onto a board served by another process. It starts no
+    server, no cards and nothing that touches the radio."""
+    import uuid
+    vid = uuid.uuid4().hex
+
+    def say(on: bool) -> None:
+        try:
+            _post(f"{url}/api/shell/viewer", {"id": vid, "on": on})
+        except (OSError, ValueError):
+            pass
+
+    try:
+        import webview
+    except ImportError:
+        import webbrowser
+        webbrowser.open(url)
+        return 0
+    # Before the page loads: it asks /api/shell which pop-out backend to
+    # use, and in this window the answer has to be "native" (invariant 2).
+    say(True)
+    done = threading.Event()
+
+    def renew():
+        while not done.wait(VIEWER_RENEW):
+            say(True)
+
+    threading.Thread(target=renew, daemon=True, name="hamdash-viewer").start()
+    native_windows.configure(url, cfg.home / "windows.json")
+    try:
+        window = make_window(webview, url, native_windows.PopoutApi())
+        native_windows.attach_main(window)
+        webview.start(icon=str(BUNDLED_STATIC / "icon" / "hamdash-512.png"))
+    except Exception as exc:                            # noqa: BLE001
+        logging.getLogger("hamdash").warning(
+            "no desktop window (%s); opening %s in the browser", exc, url)
+        import webbrowser
+        webbrowser.open(url)
+    finally:
+        done.set()
+        say(False)
+        native_windows.close_all()
+    return 0
+
+
 def setup_logging(cfg) -> None:
     """Log to a file as well as the console.
 
@@ -447,8 +584,11 @@ def main() -> int:
         return run_card(sys.argv[2])
 
     ap = argparse.ArgumentParser(description="ham radio dashboard")
+    ap.add_argument("--server", action="store_true",
+                    help="run headless: serve the board for a browser, "
+                         "no window (port 8765 unless --port)")
     ap.add_argument("--browser", action="store_true",
-                    help="serve only, don't open a native window")
+                    help="the same as --server, its older name")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=0, help="0 picks a free port")
     ap.add_argument("--home", default=None, help="config directory override")
@@ -461,12 +601,23 @@ def main() -> int:
     if args.stop:
         return stop_running(Config(args.home), args.port)
 
+    args.browser = args.browser or args.server
     port = args.port or (8765 if args.browser else free_port())
 
     # Logging first, so a refusal below reaches hamdash.log: in a windowed
     # build it is the only place anything can be read.
     cfg = Config(args.home)
     setup_logging(cfg)
+
+    # One hamdash per config directory. A click on the icon shows the one
+    # that is running; asking for a second server is refused by name.
+    running = find_running(cfg)
+    if running and args.browser:
+        return fail(2, f"hamdash is already running for {cfg.home} at {running}",
+                    "  open that in a browser, stop it with `hamdash --stop`, "
+                    "or give this one its own --home")
+    if running:
+        return show_running(running, cfg)
 
     why = why_not_bindable(args.host, port)
     if why:
@@ -483,10 +634,11 @@ def main() -> int:
         logging.shutdown()
         os._exit(0)
 
-    shell = {"native": not args.browser}
-    app, shutdown = create_app(cfg, host=args.host, port=port,
-                               native=lambda: shell["native"], on_quit=quit_now,
-                               check_updates=True)
+    shell = {"native": not args.browser, "window": None}
+    app, shutdown = create_app(
+        cfg, host=args.host, port=port, native=lambda: shell["native"],
+        on_quit=quit_now, check_updates=True,
+        on_front=lambda: shell["native"] and bring_forward(shell["window"]))
     # The page the window opens, or that is printed for the
     # operator - the bind address may be a wildcard, which is
     # not something a browser can go to.
@@ -557,7 +709,7 @@ def main() -> int:
         import webview
     except ImportError:
         shell["native"] = False
-        print("pywebview is not installed; falling back to --browser mode.\n"
+        print("pywebview is not installed; falling back to --server mode.\n"
               "  pip install pywebview   for the desktop window", file=sys.stderr)
         print(f"hamdash on {url}")
         try:
@@ -577,25 +729,8 @@ def main() -> int:
     native_windows.configure(url, cfg.home / "windows.json")
     popouts = native_windows.PopoutApi()
 
-    try:
-        # Reading the screens starts the GUI toolkit, so with none it
-        # raises here - before the window exists. The default size is
-        # fine then: webview.start() fails the same way and the board
-        # carries on in the browser.
-        found = list(webview.screens)
-    except Exception:                                   # noqa: BLE001
-        found = []
-    screens = [(s.width, s.height) for s in found]
-    width, height, least_w, least_h = window_size(screens)
-    logging.getLogger("hamdash").info(
-        "window %dx%d on screen %s", width, height,
-        "x".join(map(str, screens[0])) if screens else "unknown")
-    # Handed the screen, pywebview centres the window on it itself. Without
-    # one, WinForms' own CenterScreen put a 921x691 window at (165, 160)
-    # on a 1024x768 runner - the right size, still off the edge.
-    window = webview.create_window("hamdash", url, width=width, height=height,
-                                   min_size=(least_w, least_h), js_api=popouts,
-                                   screen=found[0] if found else None)
+    window = make_window(webview, url, popouts)
+    shell["window"] = window
     native_windows.attach_main(window)
     window.events.closed += close_once
     try:
@@ -608,7 +743,7 @@ def main() -> int:
         # It raised with the board already serving and the cards already
         # starting, and the traceback took them all down: exit 1, no
         # window, nothing on screen. The board works without a window, so
-        # carry on as --browser does and say why.
+        # carry on as --server does and say why.
         shell["native"] = False
         logging.getLogger("hamdash").warning(
             "no desktop window (%s); carrying on in the browser "

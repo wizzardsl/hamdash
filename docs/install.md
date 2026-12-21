@@ -114,6 +114,20 @@ Terminal window, and press Return.
    for the window, PortAudio for sound) by itself.
 3. hamdash is now in your applications menu, or run `hamdash`.
 
+**One hamdash at a time.** Clicking its icon while it is already running
+shows the one that is running rather than starting a second: its window
+comes to the front, or - if it is running headless - a window opens onto
+it, and closing that window leaves the board running. To run it headless,
+for a board you use from a browser or another room:
+
+```bash
+hamdash --server --host 0.0.0.0 --port 4444
+```
+
+and stop it with `hamdash --stop` (add `--port 4444` if another copy was
+started since). `--browser` is the older name for `--server` and still
+works.
+
 It needs Ubuntu 24.04, Debian 13, Mint 22 or newer.
 
 **A radio on a serial port** - a USB CAT cable, or flrig or rigctld
