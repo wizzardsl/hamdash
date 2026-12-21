@@ -103,11 +103,12 @@ def use_system_gtk(environ=None, bundle=None, linux=None) -> None:
     for key in GTK_HOOK_VARS:
         if environ.get(key, "").startswith(bundle):
             environ.pop(key)
-    ours = os.path.join(bundle, "share")
-    dirs = [d for d in environ.get("XDG_DATA_DIRS", "").split(os.pathsep)
+    # Linux spelling whatever runs the tests: ':' and '/'.
+    ours = bundle.rstrip("/") + "/share"
+    dirs = [d for d in environ.get("XDG_DATA_DIRS", "").split(":")
             if d and d.rstrip("/") != ours]
     if dirs:
-        environ["XDG_DATA_DIRS"] = os.pathsep.join(dirs)
+        environ["XDG_DATA_DIRS"] = ":".join(dirs)
     else:
         environ.pop("XDG_DATA_DIRS", None)
 
