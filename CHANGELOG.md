@@ -6,6 +6,8 @@ versions follow [SemVer](https://semver.org/). The version of record is
 
 ## [Unreleased]
 
+## [1.7.2]
+
 ### Fixed
 - **Running headless, the stop hint names the right command**: `hamdash --stop`
   for an installed copy (it said `python run.py --stop`, which only works
