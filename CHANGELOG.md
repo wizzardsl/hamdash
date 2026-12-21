@@ -6,6 +6,8 @@ versions follow [SemVer](https://semver.org/). The version of record is
 
 ## [Unreleased]
 
+## [1.7.3]
+
 ### Fixed
 - **Push LoTW works from the Linux package.** TQSL crashed on every upload
   ("Failed loading SDL3 library"), because hamdash handed the programs it
@@ -15,6 +17,11 @@ versions follow [SemVer](https://semver.org/). The version of record is
   Ubuntu 26.10 it started in the browser every time, because the copy of
   GTK it carried was older than the system's WebKit expected. It now uses
   the system's GTK throughout, and the download is half the size.
+- **`hamdash --stop` stops the board it was meant for.** A second copy started
+  from the menu took over the note `--stop` reads and deleted it on the way
+  out, so the board kept running - through an upgrade, on the old version.
+  Each copy now leaves the others' note alone, and `--stop --port 4444`
+  names one outright.
 
 ## [1.7.2]
 
