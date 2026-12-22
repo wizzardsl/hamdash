@@ -6,6 +6,8 @@ versions follow [SemVer](https://semver.org/). The version of record is
 
 ## [Unreleased]
 
+## [1.7.5]
+
 ### Fixed
 - **Dropdowns were blank in the Linux window** - the Spots card's band and
   mode filters, Listen's Stereo/Left/Right and the rest. The system WebKit
