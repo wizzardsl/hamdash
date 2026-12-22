@@ -13,6 +13,13 @@
   --grip: #3b4d58;
   --radius: 3px;
   --rail-h: 44px;
+  /* Which way round the browser's own controls are drawn. WebKitGTK -
+     the Linux window since 1.7.3 - ignores an author background on a
+     <select> and paints its own, light unless told otherwise, while
+     keeping our --ink: light text on white, every dropdown blank. A
+     light theme says "--scheme": "light"; a dark one need say nothing. */
+  --scheme: dark;
+  color-scheme: var(--scheme);
   --gap: 10px;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;

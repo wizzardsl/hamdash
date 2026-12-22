@@ -406,6 +406,16 @@ were diffed before and after.
   board's `documentElement` never reached them. `hamdash.js` themes whatever
   page loads it and re-themes on `config.changed`, which is in `bus.ALWAYS`
   for that reason.
+- **A `<select>` takes its colours from `color-scheme`, not from us, in
+  WebKitGTK.** The Linux window (system WebKit 2.52 since 1.7.3) ignores
+  an author background on one and paints its own, light by default, while
+  keeping our `--ink` - every dropdown on a dark board was light text on
+  white, which read as blank. `app.css` sets `color-scheme: var(--scheme)`,
+  dark by default, and a light theme sets `"--scheme": "light"`. Applying a
+  theme clears the last one's variables first, or Daylight's would outlive
+  it. Reproduced and checked by rendering a card in the system WebKit under
+  Xvfb with a GdkPixbuf grab (no python3-gi-cairo here, so not WebKit's own
+  snapshot). `tests/test_color_scheme.py`.
 - Applying a theme is async, so anything that *copies* the variables rather
   than reading them live - canvas, or Leaflet writing colours into SVG
   attributes - must listen for the `hamdash:theme` event. Reading them at boot

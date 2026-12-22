@@ -6,6 +6,13 @@ versions follow [SemVer](https://semver.org/). The version of record is
 
 ## [Unreleased]
 
+### Fixed
+- **Dropdowns were blank in the Linux window** - the Spots card's band and
+  mode filters, Listen's Stereo/Left/Right and the rest. The system WebKit
+  painted them white under the theme's light text. Pages now tell the
+  browser which way round the theme is, and a theme can say it is light
+  with `"--scheme": "light"` (Daylight does).
+
 ## [1.7.4]
 
 ### Added

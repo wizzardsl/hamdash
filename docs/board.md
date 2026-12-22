@@ -231,6 +231,11 @@ Ten properties, and every card reads the same ten, so a theme only has to be
 written once. Keep `--accent` at 4.5:1 against `--panel`: it is the link and
 heading colour, and everything else in the palette is chosen around it.
 
+A light theme also sets `"--scheme": "light"`. That tells the browser to draw
+its own controls, such as the dropdowns, light. Without it the Linux window
+paints them for a dark board, and on a light one they stand out. A dark theme
+need not set it.
+
 ## Units
 
 One setting, in Settings: kilometres, miles or nautical miles. Every card that

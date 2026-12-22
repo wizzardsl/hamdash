@@ -113,6 +113,11 @@
     const t = themes.find((x) => x.id === id) || themes[0];
     if (!t) return;
     document.documentElement.dataset.theme = t.id;
+    // A theme sets only what it names, so the last one's variables are
+    // cleared first - Daylight's "--scheme": "light" outliving it drew
+    // light dropdowns on a dark board.
+    const st = document.documentElement.style;
+    [...st].filter((k) => k.startsWith('--')).forEach((k) => st.removeProperty(k));
     Object.entries(t.vars || {}).forEach(([k, v]) => {
       document.documentElement.style.setProperty(k, v);
     });
