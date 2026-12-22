@@ -202,12 +202,42 @@ def headless_board() -> None:
     keep_log(h, "one-server")
 
 
+def leftovers() -> list[str]:
+    """Every process still running this build's binary, with its command
+    line - a card a stopped board restarted ran on after it, and the next
+    step only said "hamdash still running"."""
+    target = str(BINARY.resolve()).lower()
+    if WINDOWS:
+        ps = ("Get-CimInstance Win32_Process -Filter \"Name='hamdash.exe'\" | "
+              "ForEach-Object { \"$($_.ProcessId)`t$($_.ExecutablePath)`t$($_.CommandLine)\" }")
+        out = subprocess.run(["powershell", "-NoProfile", "-Command", ps],
+                             capture_output=True, text=True).stdout
+        rows = [line.split("\t") for line in out.splitlines() if line.strip()]
+        return [f"{r[0]} {r[2] if len(r) > 2 else ''}" for r in rows
+                if len(r) > 1 and r[1].lower() == target]
+    found = []
+    for d in Path("/proc").iterdir():
+        try:
+            if d.name.isdigit() and os.readlink(d / "exe").lower() == target:
+                cmd = (d / "cmdline").read_bytes().replace(b"\0", b" ")
+                found.append(f"{d.name} {cmd.decode(errors='replace')}")
+        except OSError:
+            pass
+    return found
+
+
 def main() -> int:
     if not BINARY.exists():
         print(f"no build at {BINARY} - run pyinstaller hamdash.spec first")
         return 2
     windowed_board()
     headless_board()
+    print("== nothing left behind")
+    wait(lambda: not leftovers(), 20)
+    left = leftovers()
+    for line in left:
+        print("    still running:", line)
+    check(not left, "every hamdash this check started has exited")
     print()
     if failures:
         print(f"FAILED: {len(failures)} check(s)")

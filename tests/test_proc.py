@@ -122,5 +122,42 @@ class TestStartingOnce(unittest.TestCase):
         self.assertEqual(len(self.spawned), 2)
 
 
+class TestAStoppedCardStaysStopped(unittest.TestCase):
+    """stop() sets "stopping", waits for the process, then "stopped". The
+    drain thread restarted anything not "stopping", so reading the status a
+    moment late took a stopped card for a crash and started it again after
+    the host had gone - an orphan hamdash.exe that the Windows installer
+    test found still running."""
+
+    def worker(self):
+        w = proc.Worker(card=a_card(), host_url="http://127.0.0.1:1/")
+        w.proc = FakeProc()
+        w.proc.terminate()  # it has exited
+        return w
+
+    def test_the_drain_does_not_restart_a_stopped_card(self):
+        w = self.worker()
+        w.status = "stopped"  # stop() got there first
+        with mock.patch.object(proc.Worker, "_maybe_restart") as again:
+            w._drain()
+        again.assert_not_called()
+        self.assertEqual(w.status, "stopped")
+
+    def test_a_crash_is_still_restarted(self):
+        w = self.worker()
+        w.status = "running"
+        with mock.patch.object(proc.Worker, "_maybe_restart") as again:
+            w._drain()
+        again.assert_called_once()
+
+    def test_stopping_during_the_restart_delay_cancels_it(self):
+        w = self.worker()
+        w.status = "exited (1)"
+        with mock.patch("time.sleep", side_effect=lambda s: w.stop()), \
+                mock.patch.object(proc.Worker, "start") as start:
+            w._maybe_restart()
+        start.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

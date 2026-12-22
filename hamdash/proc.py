@@ -138,7 +138,12 @@ class Worker:
             del self.log[:-300]
             print(f"[{self.card.id}] {line}")
         code = self.proc.wait()
-        if self.status != "stopping":
+        # "stopped" as well as "stopping": stop() moves on to the second
+        # once the process has gone, and this thread reading it a moment
+        # late took a card it had just stopped for a crash, restarted it
+        # two seconds later and left it running after the host had exited
+        # - a stray hamdash.exe that the Windows installer test caught.
+        if self.status not in ("stopping", "stopped"):
             self.status = f"exited ({code})"
             self._maybe_restart()
 
@@ -217,6 +222,8 @@ class Worker:
         delay = min(2 ** self.restarts, 30)
         self.log.append(f"restarting in {delay}s (attempt {self.restarts})")
         time.sleep(delay)
+        if self.status in ("stopping", "stopped"):
+            return  # stopped while we waited; starting now would orphan it
         self.start()
 
     def stop(self) -> None:

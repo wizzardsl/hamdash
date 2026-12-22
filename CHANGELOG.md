@@ -14,6 +14,10 @@ versions follow [SemVer](https://semver.org/). The version of record is
   painted them white under the theme's light text. Pages now tell the
   browser which way round the theme is, and a theme can say it is light
   with `"--scheme": "light"` (Daylight does).
+- **A card stopped with the board could start again on its own** and
+  run on after hamdash had exited, if it noticed being stopped a moment
+  late. Found by the Windows installer test, which saw a hamdash process
+  still running after the board had stopped.
 
 ## [1.7.4]
 

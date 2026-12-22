@@ -334,6 +334,14 @@ three, including that no bare non-zero `return` is left in `main()`.
   was restarted. The status stays `starting`, which is what makes the proxy
   hand back a self-refreshing page, so the tile fills in by itself.
   `READY_GIVE_UP` (180s) is for a card that is alive but never listens.
+- **A stopped card is "stopping" and then "stopped", and both mean do
+  not restart.** The drain thread restarted anything not "stopping", so
+  when `stop()` had already moved on to "stopped" it took the exit for a
+  crash and started the card again two seconds later - after the host had
+  gone, an orphan holding whatever the card holds. Found as a stray
+  `hamdash.exe` by the Windows installer test; `_maybe_restart` re-checks
+  after its delay too. `tests/test_proc.py`, and `second_launch_check.py`
+  now names anything of the build's still running at the end.
 - `wedged` ≠ `crashed`. A card can bind its port and hang; `/‌_health` polling
   catches that. Wedged cards are deliberately not auto-restarted — restarting
   something hung while holding a serial handle makes it worse.
